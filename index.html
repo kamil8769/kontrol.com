@@ -1,0 +1,2329 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Умный Дневник & Родительский Контроль</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f3f6fb;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .soft-card {
+            background: #ffffff;
+            border: 1px solid rgba(226, 232, 240, 0.95);
+            box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+        }
+        .btn-press {
+            transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+        }
+        .btn-press:active {
+            transform: scale(0.96);
+        }
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-view {
+            animation: fadeSlideIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ НАВИГАЦИИ -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3 sm:px-6">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-500 text-white flex items-center justify-center text-xl shadow-md shadow-indigo-500/20">
+                    🎒
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight">
+                        Умный Дневник
+                    </h1>
+                    <p class="text-xs text-slate-500 font-medium hidden sm:block">Оценки, расписание и родительский контроль</p>
+                </div>
+            </div>
+
+            <!-- Индикатор активного профиля и кнопка выхода -->
+            <div id="header-account-controls" class="hidden flex flex-wrap items-center gap-2 sm:gap-3">
+                <div id="header-session-badge" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-extrabold">
+                    <span>👤</span>
+                    <span>Профиль</span>
+                </div>
+                <button type="button" onclick="App.logout()" class="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-sm">
+                    <span>🚪</span>
+                    <span>Выйти</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ОСНОВНОЙ КОНТЕЙНЕР -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
+
+        <!-- =================================================================
+             ЭКРАН 0: ВХОД И ПОШАГОВАЯ РЕГИСТРАЦИЯ (РОДИТЕЛЬ -> РЕБЁНОК)
+             ================================================================= -->
+        <section id="auth-screen" class="max-w-2xl mx-auto space-y-6 animate-view">
+            <div class="soft-card rounded-3xl p-6 sm:p-8 bg-gradient-to-br from-white via-indigo-50/40 to-sky-50/60">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold">
+                        🔗 Два отдельных профиля • Связь по логину родителя
+                    </span>
+                    <span id="auth-profiles-counter" class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
+                        Профилей: 2
+                    </span>
+                </div>
+
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                    Добро пожаловать в Умный Дневник
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+                    Выберите <strong>Вход</strong>, если у вас уже есть профиль, или <strong>Регистрация</strong>: сначала создаётся аккаунт родителя, а затем ребёнок регистрирует свой профиль, указав логин родителя.
+                </p>
+
+                <!-- ГЛАВНЫЙ ВЫБОР: ВХОД ИЛИ РЕГИСТРАЦИЯ -->
+                <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 mt-6">
+                    <button type="button" id="main-auth-tab-login" onclick="App.switchMainAuthTab('login')" class="btn-press py-3 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition-all">
+                        <span>🔑</span>
+                        <span>Вход</span>
+                    </button>
+                    <button type="button" id="main-auth-tab-register" onclick="App.switchMainAuthTab('register')" class="btn-press py-3 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition-all">
+                        <span>📝</span>
+                        <span>Регистрация</span>
+                    </button>
+                </div>
+
+                <!-- =========================================================
+                     ВКЛАДКА 1: ВХОД (ЕДИНАЯ ФОРМА ПО ЛОГИНУ И ПАРОЛЮ)
+                     ========================================================= -->
+                <div id="auth-panel-login" class="mt-6 space-y-5">
+                    <form onsubmit="event.preventDefault(); App.handleLogin();" class="space-y-4">
+                        <div class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 text-xs text-indigo-950 flex items-center gap-3">
+                            <span class="text-xl shrink-0">🪪</span>
+                            <div>
+                                <div class="font-extrabold">Автоматическое определение роли</div>
+                                <div class="text-indigo-800 mt-0.5">Введите свой логин и пароль — система сама откроет кабинет <strong>Родителя</strong> или кабинет <strong>Ребёнка</strong>.</div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="login-username-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                Ваш логин
+                            </label>
+                            <input id="login-username-input" type="text" autocomplete="username" placeholder="Введите ваш логин (родителя или ребёнка)" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div>
+                            <label for="login-password-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                Пароль
+                            </label>
+                            <input id="login-password-input" type="password" autocomplete="current-password" placeholder="Введите пароль" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <p id="login-error-box" class="hidden text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3.5 py-2.5 rounded-xl"></p>
+
+                        <button type="submit" class="btn-press w-full py-3.5 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2">
+                            <span>🚀</span>
+                            <span>Войти в аккаунт</span>
+                        </button>
+                    </form>
+
+                    <!-- Быстрый вход / Список зарегистрированных профилей -->
+                    <div class="pt-4 border-t border-slate-200/80">
+                        <div class="rounded-2xl p-4 bg-amber-50/80 border border-amber-200 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-extrabold text-amber-950">
+                                    💡 Зарегистрированные и демо-профили:
+                                </span>
+                                <span class="text-[11px] font-semibold text-amber-800">
+                                    Нажмите, чтобы подставить в форму
+                                </span>
+                            </div>
+                            <div id="auth-quick-accounts-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- =========================================================
+                     ВКЛАДКА 2: ПОШАГОВАЯ РЕГИСТРАЦИЯ (1. РОДИТЕЛЬ -> 2. РЕБЁНОК)
+                     ========================================================= -->
+                <div id="auth-panel-register" class="hidden mt-6 space-y-5">
+                    <!-- Переключатель шагов регистрации -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" id="reg-step-btn-parent" onclick="App.switchRegStep('parent')" class="btn-press p-3 rounded-2xl border text-left transition-all">
+                            <div class="text-[11px] font-black uppercase tracking-wider">Шаг 1 • Сначала</div>
+                            <div class="text-xs sm:text-sm font-extrabold mt-0.5">🛡️ Регистрация Родителя</div>
+                        </button>
+                        <button type="button" id="reg-step-btn-kid" onclick="App.switchRegStep('kid')" class="btn-press p-3 rounded-2xl border text-left transition-all">
+                            <div class="text-[11px] font-black uppercase tracking-wider">Шаг 2 • Затем</div>
+                            <div class="text-xs sm:text-sm font-extrabold mt-0.5">🧒 Регистрация Ребёнка</div>
+                        </button>
+                    </div>
+
+                    <!-- ШАГ 1: РЕГИСТРАЦИЯ РОДИТЕЛЯ -->
+                    <form id="reg-form-parent" onsubmit="event.preventDefault(); App.registerParent();" class="space-y-4">
+                        <div class="p-3.5 rounded-2xl bg-slate-900 text-white text-xs leading-relaxed">
+                            <div class="font-extrabold text-indigo-300 mb-0.5">🛡️ Этап 1 из 2: Создание профиля Родителя</div>
+                            Придумайте логин родителя — сразу после создания система перейдёт к регистрации ребёнка, где этот логин свяжет два отдельных профиля.
+                        </div>
+
+                        <div>
+                            <label for="reg-parent-name" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                Имя родителя
+                            </label>
+                            <input id="reg-parent-name" type="text" placeholder="Например: Анна (Мама)" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div>
+                            <label for="reg-parent-login" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                Логин родителя (уникальный)
+                            </label>
+                            <input id="reg-parent-login" type="text" placeholder="Например: mama_anna" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="reg-parent-password" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                    Пароль родителя
+                                </label>
+                                <input id="reg-parent-password" type="password" placeholder="Минимум 4 символа" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label for="reg-parent-password-confirm" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                    Повторите пароль
+                                </label>
+                                <input id="reg-parent-password-confirm" type="password" placeholder="Повторите пароль" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+
+                        <p id="reg-parent-error" class="hidden text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3.5 py-2.5 rounded-xl"></p>
+
+                        <button type="submit" class="btn-press w-full py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm shadow-lg shadow-slate-900/20 flex items-center justify-center gap-2">
+                            <span>🛡️</span>
+                            <span>Зарегистрировать Родителя и перейти к Ребёнку →</span>
+                        </button>
+                    </form>
+
+                    <!-- ШАГ 2: РЕГИСТРАЦИЯ РЕБЁНКА (С УКАЗАНИЕМ ЛОГИНА РОДИТЕЛЯ) -->
+                    <form id="reg-form-kid" onsubmit="event.preventDefault(); App.registerChild();" class="hidden space-y-4">
+                        <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-xs text-sky-950 leading-relaxed">
+                            <div class="font-extrabold text-sky-900 mb-0.5">🧒 Этап 2 из 2: Создание отдельного профиля Ребёнка</div>
+                            Вставьте <strong>логин зарегистрированного родителя</strong>, чтобы привязать свой профиль ученика к родителю. Без логина родителя регистрация ребёнка невозможна.
+                        </div>
+
+                        <!-- Поле привязки к логину родителя с живой проверкой -->
+                        <div class="p-4 rounded-2xl bg-indigo-50/70 border-2 border-indigo-200 space-y-2">
+                            <label for="reg-kid-parent-login" class="block text-xs font-black uppercase tracking-wider text-indigo-900">
+                                🔗 Логин родителя (для привязки профиля)
+                            </label>
+                            <input id="reg-kid-parent-login" type="text" oninput="App.checkParentLoginPreview()" placeholder="Вставьте логин родителя (например: mama_anna)" class="w-full rounded-xl bg-white border border-indigo-200 px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <div id="reg-kid-parent-status" class="text-xs font-bold text-slate-500">
+                                Введите логин родителя, созданный на Шаге 1.
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="reg-kid-name" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                Имя ребёнка
+                            </label>
+                            <input id="reg-kid-name" type="text" placeholder="Например: Артём" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div>
+                            <label for="reg-kid-login" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                Собственный логин ребёнка
+                            </label>
+                            <input id="reg-kid-login" type="text" placeholder="Например: artem_school" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="reg-kid-password" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                    Пароль ребёнка
+                                </label>
+                                <input id="reg-kid-password" type="password" placeholder="Минимум 4 символа" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label for="reg-kid-password-confirm" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                    Повторите пароль
+                                </label>
+                                <input id="reg-kid-password-confirm" type="password" placeholder="Повторите пароль" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+
+                        <p id="reg-kid-error" class="hidden text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3.5 py-2.5 rounded-xl"></p>
+
+                        <button type="submit" class="btn-press w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2">
+                            <span>✅</span>
+                            <span>Завершить регистрацию Ребёнка и войти</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================
+             ЭКРАН 1: КАБИНЕТ РЕБЁНКА
+             ================================================================= -->
+        <section id="child-view" class="hidden space-y-6 animate-view">
+
+            <!-- Приветствие и дата -->
+            <div class="soft-card rounded-3xl p-5 sm:p-7 bg-gradient-to-br from-indigo-50/80 via-white to-sky-50/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 mb-2">
+                            <span id="child-date-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold">
+                                📅 Сегодня
+                            </span>
+                            <span id="child-linked-parent-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                                🔗 Родитель привязан
+                            </span>
+                        </div>
+                        <h2 id="child-greeting-title" class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                            Привет! Какие оценки сегодня?
+                        </h2>
+                        <p class="text-sm text-slate-600 mt-1">
+                            Впиши честные оценки за сегодняшний день — родители увидят их в своём профиле и откроют доступ к играм.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200/80 shadow-sm shrink-0">
+                        <div class="text-right">
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Средний балл</div>
+                            <div id="child-avg-score" class="text-2xl font-black text-indigo-600 leading-none mt-0.5">—</div>
+                        </div>
+                        <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
+                            📊
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- БАННЕР 5-ЧАСОВОГО БАНА ЗА ОБМАН -->
+            <div id="child-lie-ban-banner" class="hidden rounded-3xl p-5 sm:p-6 bg-gradient-to-r from-red-600 via-rose-600 to-red-700 text-white shadow-xl shadow-rose-600/25 border-2 border-red-300">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-start gap-4">
+                        <div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center text-3xl shrink-0">
+                            🚨
+                        </div>
+                        <div>
+                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-white text-red-700 text-[11px] font-black uppercase tracking-wider mb-1">
+                                Наказание за нечестность
+                            </span>
+                            <h3 class="text-lg sm:text-xl font-black">
+                                АКТИВЕН БАН НА 5 ЧАСОВ ЗА ОБМАН!
+                            </h3>
+                            <p class="text-xs sm:text-sm text-rose-100 mt-1 leading-relaxed">
+                                Родители зафиксировали, что оценка была указана неверно. Все игры на телефоне заблокированы до окончания таймера.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="bg-slate-950/40 border border-white/20 rounded-2xl px-5 py-3 text-center shrink-0">
+                        <div class="text-[10px] font-bold uppercase tracking-widest text-rose-200">Осталось времени</div>
+                        <div id="child-lie-ban-timer" class="text-2xl sm:text-3xl font-black font-mono tracking-wider text-white mt-0.5">
+                            05:00:00
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- БАННЕР АВТОБЛОКИРОВКИ ИЗ-ЗА ДВОЙКИ / ЕДИНИЦЫ -->
+            <div id="child-bad-grade-banner" class="hidden rounded-3xl p-5 bg-rose-50 border-2 border-rose-200 flex items-start gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-rose-500 text-white flex items-center justify-center text-2xl shrink-0 shadow-md shadow-rose-500/20">
+                    ⛔
+                </div>
+                <div>
+                    <h3 class="text-base sm:text-lg font-extrabold text-rose-900">
+                        Игры на телефоне заблокированы из-за оценки «2» или «1»
+                    </h3>
+                    <p class="text-xs sm:text-sm text-rose-700 mt-1 leading-relaxed">
+                        Сегодня получена плохая оценка. По правилу дневника доступ к играм закрыт, пока ты не исправишь оценку или родители не разрешат исключение.
+                    </p>
+                </div>
+            </div>
+
+            <!-- СООБЩЕНИЕ / ПОХВАЛА ОТ РОДИТЕЛЯ -->
+            <div id="child-parent-note-box" class="hidden rounded-3xl p-4 sm:p-5 bg-amber-50/90 border border-amber-200 flex items-start gap-3.5">
+                <div class="w-10 h-10 rounded-2xl bg-amber-400 text-white flex items-center justify-center text-xl shrink-0">
+                    💌
+                </div>
+                <div>
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-amber-800">Сообщение от родителей</div>
+                    <p id="child-parent-note-text" class="text-sm font-medium text-amber-950 mt-0.5"></p>
+                </div>
+            </div>
+
+            <!-- ФОРМА ДОБАВЛЕНИЯ ОЦЕНКИ + СПИСОК ОЦЕНОК ЗА СЕГОДНЯ -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Левая колонка: Вписать оценку -->
+                <div class="lg:col-span-5 soft-card rounded-3xl p-5 sm:p-6 self-start">
+                    <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2 mb-4">
+                        <span>✏️</span>
+                        <span>Вписать оценку за сегодня</span>
+                    </h3>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label for="grade-subject-select" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                Школьный предмет
+                            </label>
+                            <select id="grade-subject-select" onchange="App.toggleCustomSubject()" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="Математика">📐 Математика</option>
+                                <option value="Русский язык">✍️ Русский язык</option>
+                                <option value="Литература">📖 Литература</option>
+                                <option value="Английский язык">🇬🇧 Английский язык</option>
+                                <option value="Окружающий мир">🌍 Окружающий мир</option>
+                                <option value="История">🏛️ История</option>
+                                <option value="Биология">🌿 Биология</option>
+                                <option value="Физика">⚡ Физика</option>
+                                <option value="Информатика">💻 Информатика</option>
+                                <option value="Физкультура">⚽ Физкультура</option>
+                                <option value="__custom__">➕ Другой предмет...</option>
+                            </select>
+                        </div>
+
+                        <div id="custom-subject-wrapper" class="hidden">
+                            <label for="grade-custom-subject" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                Название предмета
+                            </label>
+                            <input id="grade-custom-subject" type="text" placeholder="Например: Музыка или География" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                Какую оценку получил?
+                            </label>
+                            <div class="grid grid-cols-5 gap-2">
+                                <button type="button" data-grade-btn="5" onclick="App.selectGradeValue(5)" class="btn-press py-3 rounded-2xl font-black text-lg border-2 transition-all">5</button>
+                                <button type="button" data-grade-btn="4" onclick="App.selectGradeValue(4)" class="btn-press py-3 rounded-2xl font-black text-lg border-2 transition-all">4</button>
+                                <button type="button" data-grade-btn="3" onclick="App.selectGradeValue(3)" class="btn-press py-3 rounded-2xl font-black text-lg border-2 transition-all">3</button>
+                                <button type="button" data-grade-btn="2" onclick="App.selectGradeValue(2)" class="btn-press py-3 rounded-2xl font-black text-lg border-2 transition-all">2</button>
+                                <button type="button" data-grade-btn="1" onclick="App.selectGradeValue(1)" class="btn-press py-3 rounded-2xl font-black text-lg border-2 transition-all">1</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="grade-comment-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                                За что поставили (необязательно)
+                            </label>
+                            <input id="grade-comment-input" type="text" placeholder="Например: Ответ у доски, домашняя работа" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <button type="button" onclick="App.requestGradeConfirmation()" class="btn-press w-full py-3.5 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2">
+                            <span>✅</span>
+                            <span>Записать оценку в дневник</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Правая колонка: Оценки за сегодняшний день -->
+                <div class="lg:col-span-7 soft-card rounded-3xl p-5 sm:p-6 flex flex-col">
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                        <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                            <span>📋</span>
+                            <span>Мои оценки за сегодня</span>
+                        </h3>
+                        <span id="child-grades-count" class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">
+                            0 оценок
+                        </span>
+                    </div>
+
+                    <div id="child-grades-list" class="space-y-3 flex-grow"></div>
+                </div>
+            </div>
+
+            <!-- ВИТРИНА РАЗРЕШЕНИЙ НА ИГРЫ И ТЕЛЕФОН -->
+            <div class="soft-card rounded-3xl p-5 sm:p-7">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                    <div>
+                        <h3 class="text-xl font-black text-slate-900 flex items-center gap-2">
+                            <span>🎮</span>
+                            <span>Разрешения на сегодня</span>
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            Здесь видно, в какие игры на телефоне можно заходить после проверки оценок родителями
+                        </p>
+                    </div>
+                    <div id="child-permissions-summary" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold self-start sm:self-auto">
+                        Проверка статуса...
+                    </div>
+                </div>
+
+                <div id="child-permissions-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+
+            <!-- РАСПИСАНИЕ УРОКОВ НА НЕДЕЛЮ (СОЗДАЁТ РЕБЁНОК) -->
+            <div class="soft-card rounded-3xl p-5 sm:p-7 space-y-5">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <h3 class="text-xl font-black text-slate-900 flex items-center gap-2">
+                            <span>🗓️</span>
+                            <span>Расписание уроков на неделю</span>
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            Составь своё расписание на неделю: выбери день, добавь уроки, время или номер кабинета
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="App.loadSampleSchedule()" class="btn-press px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs">
+                            ✨ Пример расписания
+                        </button>
+                        <button type="button" onclick="App.clearScheduleDay()" class="btn-press px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs">
+                            🧹 Очистить день
+                        </button>
+                    </div>
+                </div>
+
+                <div id="child-schedule-days-tabs" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 rounded-2xl bg-slate-50/90 border border-slate-200 p-4 sm:p-5 space-y-3.5 self-start">
+                        <div class="flex items-center justify-between">
+                            <h4 id="child-schedule-form-title" class="text-sm font-extrabold text-slate-900">
+                                ➕ Добавить урок
+                            </h4>
+                            <span id="child-schedule-day-badge" class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[11px] font-bold">
+                                Понедельник
+                            </span>
+                        </div>
+
+                        <div>
+                            <label for="schedule-lesson-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                Название урока / предмета
+                            </label>
+                            <input id="schedule-lesson-input" type="text" placeholder="Например: Математика или Физкультура" onkeydown="if(event.key === 'Enter') { event.preventDefault(); App.addScheduleLesson(); }" class="w-full rounded-2xl bg-white border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="schedule-time-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                    Время (опц.)
+                                </label>
+                                <input id="schedule-time-input" type="text" placeholder="08:30–09:15" class="w-full rounded-2xl bg-white border border-slate-200 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label for="schedule-room-input" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                    Кабинет (опц.)
+                                </label>
+                                <input id="schedule-room-input" type="text" placeholder="Каб. 204" class="w-full rounded-2xl bg-white border border-slate-200 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+
+                        <button type="button" onclick="App.addScheduleLesson()" class="btn-press w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2">
+                            <span>➕</span>
+                            <span>Добавить урок в расписание</span>
+                        </button>
+                    </div>
+
+                    <div class="lg:col-span-7 flex flex-col">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <h4 id="child-schedule-list-title" class="text-sm font-extrabold text-slate-900">
+                                Уроки на понедельник
+                            </h4>
+                            <span id="child-schedule-lessons-count" class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">
+                                0 уроков
+                            </span>
+                        </div>
+                        <div id="child-schedule-lessons-list" class="space-y-2.5 flex-grow"></div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- =================================================================
+             ЭКРАН 2: КАБИНЕТ РОДИТЕЛЯ
+             ================================================================= -->
+        <section id="parent-view" class="hidden space-y-6 animate-view">
+
+            <!-- Шапка режима родителя -->
+            <div class="soft-card rounded-3xl p-5 sm:p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 mb-2">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-indigo-200 text-xs font-bold">
+                                🛡️ Панель управления родителя
+                            </span>
+                            <span id="parent-linked-child-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-xs font-bold">
+                                🔗 Привязан ребёнок
+                            </span>
+                        </div>
+                        <h2 id="parent-greeting-title" class="text-2xl sm:text-3xl font-black tracking-tight">
+                            Проверка оценок и управление играми
+                        </h2>
+                        <p class="text-sm text-slate-300 mt-1">
+                            Контролируйте честность оценок ребёнка, выдавайте разрешения на игры и устанавливайте лимит минут.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <button onclick="App.startNewDay()" class="btn-press px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg shadow-emerald-500/20 flex items-center gap-1.5">
+                            <span>🌅</span>
+                            <span>Новый учебный день</span>
+                        </button>
+                        <button onclick="App.logout()" class="btn-press px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm border border-white/15">
+                            🚪 Выйти
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Оценки ребёнка + Бан за обман + Сообщение ребёнку -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Оценки и контроль честности -->
+                <div class="lg:col-span-7 soft-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h3 class="text-lg font-extrabold text-slate-900">📚 Оценки ребёнка за сегодня</h3>
+                                <p class="text-xs text-slate-500">Можно изменить или удалить любую оценку</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs text-slate-500 font-semibold">Средний балл:</span>
+                                <span id="parent-avg-badge" class="px-3 py-1 rounded-xl bg-indigo-50 text-indigo-700 font-black text-sm border border-indigo-200">
+                                    —
+                                </span>
+                            </div>
+                        </div>
+
+                        <div id="parent-grades-list" class="space-y-2.5"></div>
+                    </div>
+
+                    <!-- Управление 5-часовым баном за враньё -->
+                    <div class="mt-5 pt-4 border-t border-slate-100">
+                        <div id="parent-ban-inactive-box" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-rose-50/80 border border-rose-200">
+                            <div>
+                                <div class="text-xs font-extrabold text-rose-900 flex items-center gap-1.5">
+                                    <span>🚨</span>
+                                    <span>Контроль честности оценок</span>
+                                </div>
+                                <p class="text-[11px] text-rose-700 mt-0.5">
+                                    Если ребёнок соврал и вписал неверную оценку — выдайте бан на все игры на 5 часов.
+                                </p>
+                            </div>
+                            <button onclick="App.triggerLieBan()" class="btn-press px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-md shadow-rose-600/20 shrink-0">
+                                🚨 Зафиксировать обман (Бан на 5 часов)
+                            </button>
+                        </div>
+
+                        <div id="parent-ban-active-box" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-red-600 text-white shadow-md">
+                            <div>
+                                <div class="text-xs font-black uppercase tracking-wider">
+                                    🚨 Активен 5-часовой бан за обман
+                                </div>
+                                <div class="text-xs text-rose-100 mt-0.5">
+                                    Осталось до разблокировки: <strong id="parent-lie-ban-timer" class="font-mono text-sm text-white">05:00:00</strong>
+                                </div>
+                            </div>
+                            <button onclick="App.liftLieBan()" class="btn-press px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-700 font-extrabold text-xs shadow-sm shrink-0">
+                                🔓 Досрочно снять бан
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Сообщение / похвала для ребёнка -->
+                <div class="lg:col-span-5 soft-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2 mb-1">
+                            <span>💌</span>
+                            <span>Сообщение / похвала ребёнку</span>
+                        </h3>
+                        <p class="text-xs text-slate-500 mb-4">
+                            Текст сразу появится в кабинете ребёнка.
+                        </p>
+
+                        <textarea id="parent-note-input" rows="4" placeholder="Например: Молодец! Отличные оценки сегодня, можно поиграть в Minecraft 60 минут." class="w-full rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+                    </div>
+
+                    <button onclick="App.saveParentNote()" class="btn-press mt-4 w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-600/20">
+                        💾 Сохранить сообщение для ребёнка
+                    </button>
+                </div>
+            </div>
+
+            <!-- Управление разрешениями на игры -->
+            <div class="soft-card rounded-3xl p-5 sm:p-7 space-y-5">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                    <div>
+                        <h3 class="text-xl font-black text-slate-900 flex items-center gap-2">
+                            <span>🎛️</span>
+                            <span>Разрешения на телефон и игры</span>
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            Выберите, во что ребёнку можно играть сегодня, и задайте лимит времени
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="App.approveAllPermissions()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm">
+                            ✅ Разрешить всё
+                        </button>
+                        <button onclick="App.blockAllPermissions()" class="btn-press px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm">
+                            ⛔ Заблокировать всё
+                        </button>
+                    </div>
+                </div>
+
+                <div class="rounded-2xl p-4 bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="text-sm font-bold text-slate-800">Правило при оценке «2» или «1»</div>
+                        <p class="text-xs text-slate-500">По умолчанию при двойке все игры автоматически закрыты для ребёнка.</p>
+                    </div>
+                    <label class="inline-flex items-center gap-2.5 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 cursor-pointer shrink-0 select-none">
+                        <input id="parent-allow-bad-grades-checkbox" type="checkbox" onchange="App.toggleAllowWithBadGrades()" class="w-4 h-4 accent-indigo-600 rounded">
+                        <span class="text-xs font-bold text-slate-800">Разрешать выбранные игры даже при наличии двойки</span>
+                    </label>
+                </div>
+
+                <div id="parent-permissions-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+
+            <!-- Расписание уроков ребёнка -->
+            <div class="soft-card rounded-3xl p-5 sm:p-7 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+                    <div>
+                        <h3 class="text-xl font-black text-slate-900 flex items-center gap-2">
+                            <span>🗓️</span>
+                            <span>Расписание уроков ребёнка</span>
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            Просматривайте расписание по дням недели, чтобы сверять предметы и оценки за день
+                        </p>
+                    </div>
+                    <span id="parent-schedule-day-summary" class="px-3 py-1 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-200 self-start sm:self-auto">
+                        Понедельник
+                    </span>
+                </div>
+
+                <div id="parent-schedule-days-tabs" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
+                <div id="parent-schedule-lessons-list" class="space-y-2"></div>
+            </div>
+
+            <!-- Конструктор разрешений + История + Связанные профили семьи -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Конструктор новых разрешений -->
+                <div class="lg:col-span-6 soft-card rounded-3xl p-5 sm:p-6 self-start">
+                    <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2 mb-1">
+                        <span>➕</span>
+                        <span>Создать своё разрешение</span>
+                    </h3>
+                    <p class="text-xs text-slate-500 mb-4">
+                        Добавьте новую игру, приложение или активность на телефоне
+                    </p>
+
+                    <div class="space-y-3.5">
+                        <div>
+                            <label for="new-perm-name" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                Название игры или активности
+                            </label>
+                            <input id="new-perm-name" type="text" placeholder="Например: Standoff 2, Танки, Свободный телефон" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="new-perm-icon" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                    Иконка
+                                </label>
+                                <select id="new-perm-icon" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <option value="🎮">🎮 Игра</option>
+                                    <option value="📱">📱 Телефон</option>
+                                    <option value="🧱">🧱 Minecraft / Roblox</option>
+                                    <option value="⭐">⭐ Brawl Stars</option>
+                                    <option value="▶️">▶️ YouTube / Мультики</option>
+                                    <option value="🕹️">🕹️ Приставка</option>
+                                    <option value="🏎️">🏎️ Гонки</option>
+                                    <option value="🎨">🎨 Рисование / Творчество</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="new-perm-minutes" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                    Лимит времени
+                                </label>
+                                <select id="new-perm-minutes" class="w-full rounded-2xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <option value="15">15 мин</option>
+                                    <option value="30">30 мин</option>
+                                    <option value="45" selected>45 мин</option>
+                                    <option value="60">60 мин</option>
+                                    <option value="90">90 мин</option>
+                                    <option value="120">120 мин</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button onclick="App.addCustomPermission()" class="btn-press w-full py-3 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md">
+                            Добавить разрешение
+                        </button>
+                    </div>
+                </div>
+
+                <!-- История успеваемости и Связанные профили семьи -->
+                <div class="lg:col-span-6 space-y-6">
+                    <div class="soft-card rounded-3xl p-5 sm:p-6">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                                <span>📆</span>
+                                <span>История успеваемости</span>
+                            </h3>
+                            <button id="clear-history-btn" onclick="App.clearHistory()" class="text-xs font-bold text-rose-600 hover:text-rose-700">
+                                Очистить историю
+                            </button>
+                        </div>
+                        <div id="parent-history-list" class="space-y-2 max-h-40 overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <!-- Карточка: Связанные профили семьи -->
+                    <div class="soft-card rounded-3xl p-5 sm:p-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                                <span>🔗</span>
+                                <span>Связанные профили семьи</span>
+                            </h3>
+                            <button type="button" onclick="App.copyParentLoginForChild()" class="btn-press px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold">
+                                📋 Логин для привязки ребёнка
+                            </button>
+                        </div>
+
+                        <!-- Собственный профиль Родителя -->
+                        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-black uppercase tracking-wider text-slate-800">🛡️ Ваш профиль (Родитель)</span>
+                                <span id="parent-profile-login-badge" class="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-lg border border-indigo-200">@parent</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                    <label for="manage-parent-name" class="block text-[11px] font-bold text-slate-500 mb-1">Имя родителя</label>
+                                    <input id="manage-parent-name" type="text" class="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="manage-parent-pass" class="block text-[11px] font-bold text-slate-500 mb-1">Пароль родителя (мин. 4 симв.)</label>
+                                    <input id="manage-parent-pass" type="text" class="w-full rounded-xl bg-white border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                            </div>
+                            <button type="button" onclick="App.updateParentProfile()" class="btn-press w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs">
+                                💾 Сохранить профиль родителя
+                            </button>
+                        </div>
+
+                        <!-- Привязанные профили детей -->
+                        <div class="space-y-2">
+                            <div class="text-xs font-black uppercase tracking-wider text-indigo-900">
+                                🧒 Привязанные профили детей:
+                            </div>
+                            <div id="parent-linked-children-list" class="space-y-2"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- =================================================================
+         МОДАЛЬНОЕ ОКНО: ПРОВЕРКА НА ЧЕСТНОСТЬ
+         ================================================================= -->
+    <div id="honesty-modal" onclick="if(event.target === this) App.closeHonestyModal()" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border-2 border-amber-400 animate-view">
+            <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-600 px-6 py-4 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">⚠️</span>
+                    <span class="font-black text-sm sm:text-base uppercase tracking-wide">Проверка на честность</span>
+                </div>
+                <button onclick="App.closeHonestyModal()" class="w-8 h-8 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold flex items-center justify-center">
+                    ✕
+                </button>
+            </div>
+
+            <div class="p-6">
+                <div class="flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 mb-4">
+                    <div id="honesty-preview-badge" class="w-12 h-12 rounded-2xl font-black text-2xl flex items-center justify-center shrink-0 bg-emerald-500 text-white">
+                        5
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Проверь данные перед записью:</div>
+                        <div id="honesty-preview-subject" class="font-extrabold text-slate-900 text-base truncate">Математика</div>
+                        <div id="honesty-preview-comment" class="text-xs text-slate-500 truncate"></div>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-950 space-y-1.5">
+                    <p class="text-sm font-extrabold text-rose-800">
+                        Внимание! Обещай говорить только правду.
+                    </p>
+                    <p class="text-xs sm:text-sm font-medium text-rose-900 leading-relaxed">
+                        Если ты соврёшь родителям и впишешь неверную оценку, за враньё автоматически выдаётся <strong class="font-black text-rose-700 underline">БАН на все игры на 5 часов</strong>!
+                    </p>
+                </div>
+
+                <div class="flex flex-col gap-2.5 mt-6">
+                    <button onclick="App.confirmGrade()" class="btn-press w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2">
+                        <span>✅</span>
+                        <span>Я пишу правду, сохранить оценку</span>
+                    </button>
+                    <button onclick="App.closeHonestyModal()" class="btn-press w-full py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+                        Отмена / Исправить
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST) -->
+    <div id="toast-notification" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-bold shadow-xl flex items-center gap-2 pointer-events-none">
+        <span id="toast-icon">✅</span>
+        <span id="toast-text">Готово</span>
+    </div>
+
+    <script>
+        const App = {
+            STORAGE_KEY: 'smart_diary_linked_profiles_v3',
+            BAN_DURATION_MS: 5 * 60 * 60 * 1000,
+            DAYS: [
+                { key: 'mon', label: 'Понедельник', short: 'Пн' },
+                { key: 'tue', label: 'Вторник', short: 'Вт' },
+                { key: 'wed', label: 'Среда', short: 'Ср' },
+                { key: 'thu', label: 'Четверг', short: 'Чт' },
+                { key: 'fri', label: 'Пятница', short: 'Пт' },
+                { key: 'sat', label: 'Суббота', short: 'Сб' }
+            ],
+            mainAuthTab: 'login', // 'login' | 'register'
+            regStep: 'parent',    // 'parent' | 'kid'
+            selectedScheduleDay: 'mon',
+            selectedGrade: 5,
+            pendingGrade: null,
+            banTimerInterval: null,
+            toastTimeout: null,
+
+            store: {
+                accounts: [],        // [{ role: 'parent'|'kid', name, login, password, parentLogin? }]
+                familyData: {},      // keyed by parentLogin.toLowerCase()
+                currentSession: null // { login, role }
+            },
+
+            init() {
+                this.loadStore();
+                this.selectedScheduleDay = this.getTodayScheduleDayKey();
+                this.updateHeaderDate();
+                this.selectGradeValue(5);
+                this.startBanTimerLoop();
+                this.syncScreenWithSession();
+            },
+
+            createDefaultFamilyData(isDemo = false) {
+                return {
+                    parentNote: isDemo
+                        ? 'Молодец! Отличные оценки за сегодня. Можешь поиграть в разрешённые игры!'
+                        : 'Добро пожаловать в дневник! Вписывай честные оценки за день.',
+                    allowWithBadGrades: false,
+                    banUntil: 0,
+                    grades: isDemo ? [
+                        { id: 'g1', subject: 'Математика', value: 5, comment: 'За контрольную работу', time: '10:30' },
+                        { id: 'g2', subject: 'Русский язык', value: 4, comment: 'Упражнение у доски', time: '11:45' }
+                    ] : [],
+                    permissions: [
+                        { id: 'p1', name: 'Brawl Stars', icon: '⭐', minutes: 45, allowed: isDemo },
+                        { id: 'p2', name: 'Minecraft', icon: '🧱', minutes: 60, allowed: isDemo },
+                        { id: 'p3', name: 'Roblox', icon: '🎮', minutes: 45, allowed: false },
+                        { id: 'p4', name: 'YouTube / Мультики', icon: '▶️', minutes: 30, allowed: false },
+                        { id: 'p5', name: 'PlayStation / Приставка', icon: '🕹️', minutes: 60, allowed: false },
+                        { id: 'p6', name: 'Свободное время в телефоне', icon: '📱', minutes: 30, allowed: false }
+                    ],
+                    history: isDemo ? [
+                        { date: 'Вчера', avg: '4.7', count: 3, hasBad: false },
+                        { date: 'Позавчера', avg: '4.3', count: 3, hasBad: false }
+                    ] : [],
+                    schedule: isDemo ? {
+                        mon: [
+                            { id: 's_m1', subject: 'Математика', time: '08:30–09:15', room: 'Каб. 204' },
+                            { id: 's_m2', subject: 'Русский язык', time: '09:25–10:10', room: 'Каб. 112' },
+                            { id: 's_m3', subject: 'Окружающий мир', time: '10:30–11:15', room: 'Каб. 208' }
+                        ],
+                        tue: [
+                            { id: 's_t1', subject: 'Литература', time: '08:30–09:15', room: 'Каб. 112' },
+                            { id: 's_t2', subject: 'Английский язык', time: '09:25–10:10', room: 'Каб. 305' }
+                        ],
+                        wed: [
+                            { id: 's_w1', subject: 'Математика', time: '08:30–09:15', room: 'Каб. 204' },
+                            { id: 's_w2', subject: 'Информатика', time: '09:25–10:10', room: 'Каб. 401' }
+                        ],
+                        thu: [],
+                        fri: [],
+                        sat: []
+                    } : { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [] }
+                };
+            },
+
+            loadStore() {
+                try {
+                    const raw = localStorage.getItem(this.STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed.accounts) && parsed.accounts.length > 0) {
+                            this.store.accounts = parsed.accounts;
+                            this.store.familyData = parsed.familyData && typeof parsed.familyData === 'object' ? parsed.familyData : {};
+                            this.store.currentSession = parsed.currentSession || null;
+
+                            if (this.store.currentSession) {
+                                const acc = this.findAccountByLogin(this.store.currentSession.login);
+                                if (!acc) {
+                                    this.store.currentSession = null;
+                                }
+                            }
+                            this.saveStore();
+                            return;
+                        }
+                    }
+                } catch (e) {}
+
+                this.store = {
+                    accounts: [
+                        { role: 'parent', name: 'Мама Елена (Демо)', login: 'parent', password: '1234' },
+                        { role: 'kid', name: 'Максим (Демо)', login: 'kid', password: '1111', parentLogin: 'parent' }
+                    ],
+                    familyData: {
+                        parent: this.createDefaultFamilyData(true)
+                    },
+                    currentSession: null
+                };
+                this.saveStore();
+            },
+
+            saveStore() {
+                try {
+                    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.store));
+                } catch (e) {}
+            },
+
+            findAccountByLogin(login) {
+                const normalized = String(login || '').trim().toLowerCase();
+                if (!normalized) return null;
+                return this.store.accounts.find(a => a.login.toLowerCase() === normalized) || null;
+            },
+
+            getCurrentAccount() {
+                if (!this.store.currentSession) return null;
+                return this.findAccountByLogin(this.store.currentSession.login);
+            },
+
+            getActiveFamilyKey() {
+                const acc = this.getCurrentAccount();
+                if (!acc) return null;
+                return acc.role === 'parent'
+                    ? acc.login.toLowerCase()
+                    : String(acc.parentLogin || '').toLowerCase();
+            },
+
+            getActiveFamily() {
+                const key = this.getActiveFamilyKey();
+                if (!key) return null;
+                if (!this.store.familyData[key]) {
+                    this.store.familyData[key] = this.createDefaultFamilyData(false);
+                    this.saveStore();
+                }
+                const family = this.store.familyData[key];
+                const defaultSched = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [] };
+                family.schedule = { ...defaultSched, ...(family.schedule || {}) };
+                family.grades = Array.isArray(family.grades) ? family.grades : [];
+                family.permissions = Array.isArray(family.permissions) ? family.permissions : [];
+                family.history = Array.isArray(family.history) ? family.history : [];
+                family.banUntil = Number(family.banUntil) || 0;
+                return family;
+            },
+
+            getLinkedChildrenForParent(parentLogin) {
+                const norm = String(parentLogin || '').trim().toLowerCase();
+                return this.store.accounts.filter(a => a.role === 'kid' && String(a.parentLogin || '').toLowerCase() === norm);
+            },
+
+            getTodayScheduleDayKey() {
+                const jsDay = new Date().getDay();
+                const map = { 1: 'mon', 2: 'tue', 3: 'wed', 4: 'thu', 5: 'fri', 6: 'sat' };
+                return map[jsDay] || 'mon';
+            },
+
+            getDayMeta(dayKey) {
+                return this.DAYS.find(d => d.key === dayKey) || this.DAYS[0];
+            },
+
+            updateHeaderDate() {
+                const now = new Date();
+                const text = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+                const formatted = text.charAt(0).toUpperCase() + text.slice(1);
+                document.getElementById('child-date-badge').textContent = `📅 ${formatted}`;
+            },
+
+            /* =================================================================
+               УПРАВЛЕНИЕ ЭКРАНОМ АВТОРИЗАЦИИ И ПОШАГОВОЙ РЕГИСТРАЦИЕЙ
+               ================================================================= */
+            switchMainAuthTab(tab) {
+                this.mainAuthTab = tab === 'register' ? 'register' : 'login';
+                const loginTabBtn = document.getElementById('main-auth-tab-login');
+                const regTabBtn = document.getElementById('main-auth-tab-register');
+                const loginPanel = document.getElementById('auth-panel-login');
+                const regPanel = document.getElementById('auth-panel-register');
+
+                if (this.mainAuthTab === 'login') {
+                    loginTabBtn.className = 'btn-press py-3 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition-all bg-white text-indigo-700 shadow-sm';
+                    regTabBtn.className = 'btn-press py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all text-slate-600 hover:text-slate-900';
+                    loginPanel.classList.remove('hidden');
+                    regPanel.classList.add('hidden');
+                } else {
+                    regTabBtn.className = 'btn-press py-3 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition-all bg-white text-indigo-700 shadow-sm';
+                    loginTabBtn.className = 'btn-press py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all text-slate-600 hover:text-slate-900';
+                    regPanel.classList.remove('hidden');
+                    loginPanel.classList.add('hidden');
+                    this.switchRegStep(this.regStep);
+                }
+            },
+
+            switchRegStep(step) {
+                this.regStep = step === 'kid' ? 'kid' : 'parent';
+                const parentBtn = document.getElementById('reg-step-btn-parent');
+                const kidBtn = document.getElementById('reg-step-btn-kid');
+                const parentForm = document.getElementById('reg-form-parent');
+                const kidForm = document.getElementById('reg-form-kid');
+
+                if (this.regStep === 'parent') {
+                    parentBtn.className = 'btn-press p-3 rounded-2xl border-2 border-slate-900 bg-slate-900 text-white text-left transition-all shadow-sm';
+                    kidBtn.className = 'btn-press p-3 rounded-2xl border border-slate-200 bg-white text-slate-600 hover:border-slate-300 text-left transition-all';
+                    parentForm.classList.remove('hidden');
+                    kidForm.classList.add('hidden');
+                } else {
+                    kidBtn.className = 'btn-press p-3 rounded-2xl border-2 border-indigo-600 bg-indigo-600 text-white text-left transition-all shadow-sm';
+                    parentBtn.className = 'btn-press p-3 rounded-2xl border border-slate-200 bg-white text-slate-600 hover:border-slate-300 text-left transition-all';
+                    kidForm.classList.remove('hidden');
+                    parentForm.classList.add('hidden');
+                    this.checkParentLoginPreview();
+                }
+            },
+
+            checkParentLoginPreview() {
+                const input = document.getElementById('reg-kid-parent-login');
+                const statusEl = document.getElementById('reg-kid-parent-status');
+                if (!input || !statusEl) return;
+
+                const val = input.value.trim();
+                if (!val) {
+                    statusEl.className = 'text-xs font-bold text-slate-500';
+                    statusEl.textContent = 'Введите логин родителя, созданный на Шаге 1.';
+                    return null;
+                }
+
+                const found = this.findAccountByLogin(val);
+                if (found && found.role === 'parent') {
+                    statusEl.className = 'text-xs font-extrabold text-emerald-700';
+                    statusEl.textContent = `✅ Найден профиль родителя: ${found.name} (@${found.login})`;
+                    return found;
+                } else if (found && found.role === 'kid') {
+                    statusEl.className = 'text-xs font-extrabold text-rose-700';
+                    statusEl.textContent = '❌ Этот логин принадлежит ребёнку, а нужен логин родителя.';
+                    return null;
+                } else {
+                    statusEl.className = 'text-xs font-extrabold text-rose-700';
+                    statusEl.textContent = '❌ Родитель с таким логином не найден. Сначала зарегистрируйте родителя на Шаге 1.';
+                    return null;
+                }
+            },
+
+            registerParent() {
+                const nameInput = document.getElementById('reg-parent-name');
+                const loginInput = document.getElementById('reg-parent-login');
+                const passInput = document.getElementById('reg-parent-password');
+                const confirmInput = document.getElementById('reg-parent-password-confirm');
+                const errEl = document.getElementById('reg-parent-error');
+
+                const name = nameInput.value.trim();
+                const login = loginInput.value.trim();
+                const password = passInput.value;
+                const confirm = confirmInput.value;
+
+                if (!name || !login || !password) {
+                    errEl.textContent = '⚠️ Заполните имя, логин и пароль родителя.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (login.length < 3 || !/^[a-zA-Z0-9а-яА-ЯёЁ._-]+$/.test(login)) {
+                    errEl.textContent = '⚠️ Логин должен быть от 3 символов (буквы, цифры, _, -).';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (this.findAccountByLogin(login)) {
+                    errEl.textContent = '❌ Этот логин уже занят. Придумайте другой логин родителя.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (password.length < 4) {
+                    errEl.textContent = '⚠️ Пароль должен содержать минимум 4 символа.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (password !== confirm) {
+                    errEl.textContent = '⚠️ Пароль и повтор пароля не совпадают.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+
+                errEl.classList.add('hidden');
+
+                this.store.accounts.push({
+                    role: 'parent',
+                    name,
+                    login,
+                    password
+                });
+                this.store.familyData[login.toLowerCase()] = this.createDefaultFamilyData(false);
+                this.saveStore();
+
+                nameInput.value = '';
+                loginInput.value = '';
+                passInput.value = '';
+                confirmInput.value = '';
+
+                document.getElementById('reg-kid-parent-login').value = login;
+                this.switchRegStep('kid');
+                this.renderAuthScreen();
+                this.showToast(`Родитель @${login} зарегистрирован! Теперь создайте профиль ребёнка.`, 'success');
+            },
+
+            registerChild() {
+                const parentLoginInput = document.getElementById('reg-kid-parent-login');
+                const nameInput = document.getElementById('reg-kid-name');
+                const loginInput = document.getElementById('reg-kid-login');
+                const passInput = document.getElementById('reg-kid-password');
+                const confirmInput = document.getElementById('reg-kid-password-confirm');
+                const errEl = document.getElementById('reg-kid-error');
+
+                const parentLoginRaw = parentLoginInput.value.trim();
+                const name = nameInput.value.trim();
+                const login = loginInput.value.trim();
+                const password = passInput.value;
+                const confirm = confirmInput.value;
+
+                const parentAccount = this.findAccountByLogin(parentLoginRaw);
+                if (!parentAccount || parentAccount.role !== 'parent') {
+                    errEl.textContent = '❌ Укажите существующий логин зарегистрированного родителя (сначала родитель проходит Шаг 1).';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (!name || !login || !password) {
+                    errEl.textContent = '⚠️ Заполните имя, логин и пароль ребёнка.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (login.length < 3 || !/^[a-zA-Z0-9а-яА-ЯёЁ._-]+$/.test(login)) {
+                    errEl.textContent = '⚠️ Логин ребёнка должен быть от 3 символов (буквы, цифры, _, -).';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (this.findAccountByLogin(login)) {
+                    errEl.textContent = '❌ Этот логин уже занят. Выберите другой логин для ребёнка.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (password.length < 4) {
+                    errEl.textContent = '⚠️ Пароль должен содержать минимум 4 символа.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                if (password !== confirm) {
+                    errEl.textContent = '⚠️ Пароль и повтор пароля не совпадают.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+
+                errEl.classList.add('hidden');
+
+                this.store.accounts.push({
+                    role: 'kid',
+                    name,
+                    login,
+                    password,
+                    parentLogin: parentAccount.login
+                });
+
+                if (!this.store.familyData[parentAccount.login.toLowerCase()]) {
+                    this.store.familyData[parentAccount.login.toLowerCase()] = this.createDefaultFamilyData(false);
+                }
+
+                this.store.currentSession = {
+                    login,
+                    role: 'kid'
+                };
+
+                nameInput.value = '';
+                loginInput.value = '';
+                passInput.value = '';
+                confirmInput.value = '';
+
+                this.saveStore();
+                this.syncScreenWithSession();
+                this.showToast(`Профиль ребёнка @${login} создан и привязан к @${parentAccount.login}!`, 'success');
+            },
+
+            handleLogin() {
+                const loginInput = document.getElementById('login-username-input');
+                const passInput = document.getElementById('login-password-input');
+                const errEl = document.getElementById('login-error-box');
+
+                const loginVal = loginInput.value.trim();
+                const passVal = passInput.value;
+
+                if (!loginVal || !passVal) {
+                    errEl.textContent = '⚠️ Введите логин и пароль.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+
+                const account = this.findAccountByLogin(loginVal);
+                if (!account || account.password !== passVal) {
+                    errEl.textContent = '❌ Неверный логин или пароль. Проверьте данные или выберите профиль из списка ниже.';
+                    errEl.classList.remove('hidden');
+                    this.showToast('Ошибка входа: неверный логин или пароль', 'error');
+                    return;
+                }
+
+                errEl.classList.add('hidden');
+                loginInput.value = '';
+                passInput.value = '';
+
+                this.store.currentSession = {
+                    login: account.login,
+                    role: account.role
+                };
+                this.saveStore();
+                this.syncScreenWithSession();
+                this.showToast(`Вход выполнен: ${account.name} (@${account.login})`, 'success');
+            },
+
+            quickFillLogin(login) {
+                const acc = this.findAccountByLogin(login);
+                if (!acc) return;
+                this.switchMainAuthTab('login');
+                document.getElementById('login-username-input').value = acc.login;
+                document.getElementById('login-password-input').value = acc.password;
+                document.getElementById('login-password-input').focus();
+                this.showToast(`Данные профиля @${acc.login} подставлены`, 'info');
+            },
+
+            logout() {
+                this.store.currentSession = null;
+                this.saveStore();
+                this.syncScreenWithSession();
+                this.showToast('Вы вышли из профиля', 'info');
+            },
+
+            syncScreenWithSession() {
+                const authScreen = document.getElementById('auth-screen');
+                const childView = document.getElementById('child-view');
+                const parentView = document.getElementById('parent-view');
+                const headerControls = document.getElementById('header-account-controls');
+                const sessionBadge = document.getElementById('header-session-badge');
+
+                const account = this.getCurrentAccount();
+                if (!account) {
+                    authScreen.classList.remove('hidden');
+                    childView.classList.add('hidden');
+                    parentView.classList.add('hidden');
+                    headerControls.classList.add('hidden');
+                    this.renderAuthScreen();
+                    return;
+                }
+
+                authScreen.classList.add('hidden');
+                headerControls.classList.remove('hidden');
+
+                if (account.role === 'kid') {
+                    childView.classList.remove('hidden');
+                    parentView.classList.add('hidden');
+                    sessionBadge.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-sky-50 text-sky-900 border border-sky-200 text-xs font-extrabold';
+                    sessionBadge.innerHTML = `<span>🧒</span><span>${this.escapeHtml(account.name)} (@${this.escapeHtml(account.login)}) • Родитель: @${this.escapeHtml(account.parentLogin)}</span>`;
+                } else {
+                    childView.classList.add('hidden');
+                    parentView.classList.remove('hidden');
+                    const kids = this.getLinkedChildrenForParent(account.login);
+                    const kidsLabel = kids.length > 0
+                        ? `Дети: ${kids.map(k => '@' + k.login).join(', ')}`
+                        : 'Ребёнок ещё не зарегистрирован';
+                    sessionBadge.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-indigo-50 text-indigo-950 border border-indigo-200 text-xs font-extrabold';
+                    sessionBadge.innerHTML = `<span>🛡️</span><span>${this.escapeHtml(account.name)} (@${this.escapeHtml(account.login)}) • ${this.escapeHtml(kidsLabel)}</span>`;
+                }
+
+                this.renderAll();
+            },
+
+            renderAuthScreen() {
+                document.getElementById('auth-profiles-counter').textContent = `Профилей: ${this.store.accounts.length}`;
+                this.switchMainAuthTab(this.mainAuthTab);
+
+                const list = document.getElementById('auth-quick-accounts-list');
+                if (!list) return;
+
+                list.innerHTML = this.store.accounts.map(acc => {
+                    const isParent = acc.role === 'parent';
+                    const badgeText = isParent ? '🛡️ Родитель' : `🧒 Ребёнок → @${this.escapeHtml(acc.parentLogin)}`;
+                    const badgeCls = isParent
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-indigo-100 text-indigo-800';
+                    return `
+                        <button type="button" onclick="App.quickFillLogin('${this.escapeHtml(acc.login)}')" class="btn-press p-2.5 rounded-xl bg-white hover:bg-indigo-50 border border-amber-200 text-left flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${badgeCls}">${badgeText}</span>
+                                </div>
+                                <div class="text-xs font-extrabold text-slate-900 truncate mt-1">${this.escapeHtml(acc.name)}</div>
+                                <div class="text-[11px] font-mono text-slate-600 truncate">
+                                    Логин: <strong>${this.escapeHtml(acc.login)}</strong> • Пароль: <strong>${this.escapeHtml(acc.password)}</strong>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900 text-[10px] font-extrabold shrink-0">Войти</span>
+                        </button>
+                    `;
+                }).join('');
+            },
+
+            /* =================================================================
+               УПРАВЛЕНИЕ ПРОФИЛЯМИ В КАБИНЕТЕ РОДИТЕЛЯ
+               ================================================================= */
+            copyParentLoginForChild() {
+                const parent = this.getCurrentAccount();
+                if (!parent) return;
+                const textarea = document.createElement('textarea');
+                textarea.value = parent.login;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try { document.execCommand('copy'); } catch (e) {}
+                document.body.removeChild(textarea);
+                this.showToast(`Логин родителя «${parent.login}» скопирован для привязки ребёнка!`, 'success');
+            },
+
+            updateParentProfile() {
+                const parent = this.getCurrentAccount();
+                if (!parent || parent.role !== 'parent') return;
+
+                const newName = document.getElementById('manage-parent-name').value.trim();
+                const newPass = document.getElementById('manage-parent-pass').value;
+
+                if (!newName) {
+                    this.showToast('Введите имя родителя', 'error');
+                    return;
+                }
+                if (newPass.length < 4) {
+                    this.showToast('Пароль родителя должен быть не короче 4 символов', 'error');
+                    return;
+                }
+
+                parent.name = newName;
+                parent.password = newPass;
+                this.saveStore();
+                this.syncScreenWithSession();
+                this.showToast('Профиль родителя обновлён', 'success');
+            },
+
+            resetChildPasswordByParent(childLogin) {
+                const parent = this.getCurrentAccount();
+                if (!parent || parent.role !== 'parent') return;
+                const input = document.getElementById(`child-pass-edit-${childLogin}`);
+                if (!input) return;
+
+                const newPass = input.value;
+                if (newPass.length < 4) {
+                    this.showToast('Новый пароль ребёнка должен содержать минимум 4 символа', 'error');
+                    return;
+                }
+
+                const child = this.findAccountByLogin(childLogin);
+                if (child && child.role === 'kid' && child.parentLogin.toLowerCase() === parent.login.toLowerCase()) {
+                    child.password = newPass;
+                    this.saveStore();
+                    this.showToast(`Пароль для @${child.login} обновлён!`, 'success');
+                }
+            },
+
+            /* =================================================================
+               ОЦЕНКИ, ЧЕСТНОСТЬ И 5-ЧАСОВОЙ БАН
+               ================================================================= */
+            toggleCustomSubject() {
+                const select = document.getElementById('grade-subject-select');
+                const wrapper = document.getElementById('custom-subject-wrapper');
+                wrapper.classList.toggle('hidden', select.value !== '__custom__');
+            },
+
+            selectGradeValue(val) {
+                this.selectedGrade = val;
+                const colorMap = {
+                    5: 'bg-emerald-500 border-emerald-600 text-white shadow-md shadow-emerald-500/25',
+                    4: 'bg-sky-500 border-sky-600 text-white shadow-md shadow-sky-500/25',
+                    3: 'bg-amber-400 border-amber-500 text-slate-950 shadow-md shadow-amber-400/25',
+                    2: 'bg-rose-500 border-rose-600 text-white shadow-md shadow-rose-500/25',
+                    1: 'bg-red-700 border-red-800 text-white shadow-md shadow-red-700/25'
+                };
+
+                document.querySelectorAll('[data-grade-btn]').forEach(btn => {
+                    const btnVal = Number(btn.getAttribute('data-grade-btn'));
+                    if (btnVal === val) {
+                        btn.className = `btn-press py-3 rounded-2xl font-black text-lg border-2 transition-all ${colorMap[btnVal]}`;
+                    } else {
+                        btn.className = 'btn-press py-3 rounded-2xl font-black text-lg border-2 border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition-all';
+                    }
+                });
+            },
+
+            requestGradeConfirmation() {
+                const select = document.getElementById('grade-subject-select');
+                let subject = select.value;
+
+                if (subject === '__custom__') {
+                    subject = document.getElementById('grade-custom-subject').value.trim();
+                    if (!subject) {
+                        this.showToast('Введите название предмета!', 'error');
+                        document.getElementById('grade-custom-subject').focus();
+                        return;
+                    }
+                }
+
+                const comment = document.getElementById('grade-comment-input').value.trim();
+                this.pendingGrade = {
+                    subject,
+                    value: this.selectedGrade,
+                    comment
+                };
+
+                const badge = document.getElementById('honesty-preview-badge');
+                badge.textContent = String(this.selectedGrade);
+                badge.className = `w-12 h-12 rounded-2xl font-black text-2xl flex items-center justify-center shrink-0 ${this.getGradeBadgeClasses(this.selectedGrade)}`;
+
+                document.getElementById('honesty-preview-subject').textContent = subject;
+                document.getElementById('honesty-preview-comment').textContent = comment || 'Без дополнительного комментария';
+                document.getElementById('honesty-modal').classList.remove('hidden');
+            },
+
+            closeHonestyModal() {
+                document.getElementById('honesty-modal').classList.add('hidden');
+                this.pendingGrade = null;
+            },
+
+            confirmGrade() {
+                if (!this.pendingGrade) return;
+                const family = this.getActiveFamily();
+                if (!family) return;
+
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+                family.grades.unshift({
+                    id: 'g_' + Date.now(),
+                    subject: this.pendingGrade.subject,
+                    value: this.pendingGrade.value,
+                    comment: this.pendingGrade.comment,
+                    time: timeStr
+                });
+
+                document.getElementById('grade-comment-input').value = '';
+                document.getElementById('grade-custom-subject').value = '';
+                this.closeHonestyModal();
+                this.saveStore();
+                this.renderAll();
+
+                if (family.grades[0].value <= 2) {
+                    this.showToast('Оценка записана. Из-за оценки «2» или «1» игры заблокированы.', 'warning');
+                } else {
+                    this.showToast('Честная оценка сохранена в дневник!', 'success');
+                }
+            },
+
+            deleteGrade(id) {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                family.grades = family.grades.filter(g => g.id !== id);
+                this.saveStore();
+                this.renderAll();
+                this.showToast('Оценка удалена', 'info');
+            },
+
+            editGrade(id) {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                const grade = family.grades.find(g => g.id === id);
+                if (!grade) return;
+                grade.value = grade.value === 5 ? 2 : grade.value + 1;
+                this.saveStore();
+                this.renderAll();
+                this.showToast(`Оценка по предмету «${grade.subject}» изменена на ${grade.value}`, 'info');
+            },
+
+            isLieBanActive() {
+                const family = this.getActiveFamily();
+                if (!family) return false;
+                return Number(family.banUntil) > Date.now();
+            },
+
+            triggerLieBan() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                family.banUntil = Date.now() + this.BAN_DURATION_MS;
+                this.saveStore();
+                this.renderAll();
+                this.updateBanTimers();
+                this.showToast('🚨 Выдан БАН на все игры на 5 часов за обман!', 'error');
+            },
+
+            liftLieBan() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                family.banUntil = 0;
+                this.saveStore();
+                this.renderAll();
+                this.updateBanTimers();
+                this.showToast('🔓 5-часовой бан снят родителем', 'success');
+            },
+
+            startBanTimerLoop() {
+                if (this.banTimerInterval) clearInterval(this.banTimerInterval);
+                this.updateBanTimers();
+                this.banTimerInterval = setInterval(() => this.updateBanTimers(), 1000);
+            },
+
+            updateBanTimers() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+
+                const remaining = Number(family.banUntil) - Date.now();
+                if (remaining > 0) {
+                    const totalSec = Math.floor(remaining / 1000);
+                    const hrs = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+                    const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+                    const secs = String(totalSec % 60).padStart(2, '0');
+                    const formatted = `${hrs}:${mins}:${secs}`;
+
+                    const childTimer = document.getElementById('child-lie-ban-timer');
+                    const parentTimer = document.getElementById('parent-lie-ban-timer');
+                    if (childTimer) childTimer.textContent = formatted;
+                    if (parentTimer) parentTimer.textContent = formatted;
+                } else if (Number(family.banUntil) > 0) {
+                    family.banUntil = 0;
+                    this.saveStore();
+                    this.renderAll();
+                }
+            },
+
+            /* =================================================================
+               РАЗРЕШЕНИЯ НА ИГРЫ И РАСПИСАНИЕ
+               ================================================================= */
+            togglePermission(id) {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                const perm = family.permissions.find(p => p.id === id);
+                if (!perm) return;
+                perm.allowed = !perm.allowed;
+                this.saveStore();
+                this.renderAll();
+                this.showToast(perm.allowed ? `Разрешено: ${perm.name}` : `Заблокировано: ${perm.name}`, perm.allowed ? 'success' : 'info');
+            },
+
+            updatePermissionMinutes(id, minutes) {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                const perm = family.permissions.find(p => p.id === id);
+                if (!perm) return;
+                perm.minutes = Number(minutes) || 30;
+                this.saveStore();
+                this.renderAll();
+            },
+
+            approveAllPermissions() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                family.permissions.forEach(p => { p.allowed = true; });
+                this.saveStore();
+                this.renderAll();
+                this.showToast('Все игры разрешены на сегодня!', 'success');
+            },
+
+            blockAllPermissions() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                family.permissions.forEach(p => { p.allowed = false; });
+                this.saveStore();
+                this.renderAll();
+                this.showToast('Все игры заблокированы', 'info');
+            },
+
+            toggleAllowWithBadGrades() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                family.allowWithBadGrades = document.getElementById('parent-allow-bad-grades-checkbox').checked;
+                this.saveStore();
+                this.renderAll();
+            },
+
+            addCustomPermission() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                const nameInput = document.getElementById('new-perm-name');
+                const iconSelect = document.getElementById('new-perm-icon');
+                const minSelect = document.getElementById('new-perm-minutes');
+
+                const name = nameInput.value.trim();
+                if (!name) {
+                    this.showToast('Введите название игры или активности!', 'error');
+                    nameInput.focus();
+                    return;
+                }
+
+                family.permissions.push({
+                    id: 'p_' + Date.now(),
+                    name,
+                    icon: iconSelect.value,
+                    minutes: Number(minSelect.value) || 45,
+                    allowed: false
+                });
+
+                nameInput.value = '';
+                this.saveStore();
+                this.renderAll();
+                this.showToast(`Добавлено разрешение «${name}»`, 'success');
+            },
+
+            deletePermission(id) {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                family.permissions = family.permissions.filter(p => p.id !== id);
+                this.saveStore();
+                this.renderAll();
+                this.showToast('Разрешение удалено', 'info');
+            },
+
+            saveParentNote() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                family.parentNote = document.getElementById('parent-note-input').value.trim();
+                this.saveStore();
+                this.renderAll();
+                this.showToast('Сообщение для ребёнка сохранено!', 'success');
+            },
+
+            startNewDay() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+
+                if (family.grades.length > 0) {
+                    const avg = this.calculateAverage(family.grades);
+                    const hasBad = family.grades.some(g => g.value <= 2);
+                    const dateLabel = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+                    family.history.unshift({
+                        date: dateLabel,
+                        avg,
+                        count: family.grades.length,
+                        hasBad
+                    });
+                    if (family.history.length > 15) family.history.pop();
+                }
+
+                family.grades = [];
+                family.permissions.forEach(p => { p.allowed = false; });
+                family.allowWithBadGrades = false;
+                this.saveStore();
+                this.renderAll();
+                this.showToast('Начат новый учебный день! Итоги сохранены в историю.', 'success');
+            },
+
+            clearHistory() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                family.history = [];
+                this.saveStore();
+                this.renderParentView();
+                this.showToast('История успеваемости очищена', 'success');
+            },
+
+            selectScheduleDay(dayKey) {
+                if (!this.DAYS.some(d => d.key === dayKey)) return;
+                this.selectedScheduleDay = dayKey;
+                this.renderSchedule();
+            },
+
+            addScheduleLesson() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+
+                const subjectInput = document.getElementById('schedule-lesson-input');
+                const timeInput = document.getElementById('schedule-time-input');
+                const roomInput = document.getElementById('schedule-room-input');
+
+                const subject = subjectInput.value.trim();
+                if (!subject) {
+                    this.showToast('Впиши название урока!', 'error');
+                    subjectInput.focus();
+                    return;
+                }
+
+                const dayKey = this.selectedScheduleDay;
+                if (!Array.isArray(family.schedule[dayKey])) {
+                    family.schedule[dayKey] = [];
+                }
+
+                family.schedule[dayKey].push({
+                    id: 'les_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    subject,
+                    time: timeInput.value.trim(),
+                    room: roomInput.value.trim()
+                });
+
+                subjectInput.value = '';
+                timeInput.value = '';
+                roomInput.value = '';
+
+                this.saveStore();
+                this.renderSchedule();
+                this.showToast(`Урок «${subject}» добавлен (${this.getDayMeta(dayKey).label})`, 'success');
+            },
+
+            deleteScheduleLesson(dayKey, lessonId) {
+                const family = this.getActiveFamily();
+                if (!family || !Array.isArray(family.schedule[dayKey])) return;
+                family.schedule[dayKey] = family.schedule[dayKey].filter(l => l.id !== lessonId);
+                this.saveStore();
+                this.renderSchedule();
+                this.showToast('Урок удалён из расписания', 'info');
+            },
+
+            clearScheduleDay() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                const dayKey = this.selectedScheduleDay;
+                family.schedule[dayKey] = [];
+                this.saveStore();
+                this.renderSchedule();
+                this.showToast(`Расписание на ${this.getDayMeta(dayKey).label.toLowerCase()} очищено`, 'info');
+            },
+
+            loadSampleSchedule() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+                family.schedule = {
+                    mon: [
+                        { id: 'sm_1', subject: 'Математика', time: '08:30–09:15', room: 'Каб. 204' },
+                        { id: 'sm_2', subject: 'Русский язык', time: '09:25–10:10', room: 'Каб. 112' },
+                        { id: 'sm_3', subject: 'Окружающий мир', time: '10:30–11:15', room: 'Каб. 208' },
+                        { id: 'sm_4', subject: 'Физкультура', time: '11:30–12:15', room: 'Спортзал' }
+                    ],
+                    tue: [
+                        { id: 'st_1', subject: 'Литература', time: '08:30–09:15', room: 'Каб. 112' },
+                        { id: 'st_2', subject: 'Английский язык', time: '09:25–10:10', room: 'Каб. 305' },
+                        { id: 'st_3', subject: 'Математика', time: '10:30–11:15', room: 'Каб. 204' }
+                    ],
+                    wed: [
+                        { id: 'sw_1', subject: 'Русский язык', time: '08:30–09:15', room: 'Каб. 112' },
+                        { id: 'sw_2', subject: 'Информатика', time: '09:25–10:10', room: 'Каб. 401' },
+                        { id: 'sw_3', subject: 'История', time: '10:30–11:15', room: 'Каб. 310' }
+                    ],
+                    thu: [
+                        { id: 'sth_1', subject: 'Математика', time: '08:30–09:15', room: 'Каб. 204' },
+                        { id: 'sth_2', subject: 'Биология', time: '09:25–10:10', room: 'Каб. 215' },
+                        { id: 'sth_3', subject: 'Английский язык', time: '10:30–11:15', room: 'Каб. 305' }
+                    ],
+                    fri: [
+                        { id: 'sf_1', subject: 'Литература', time: '08:30–09:15', room: 'Каб. 112' },
+                        { id: 'sf_2', subject: 'Физика', time: '09:25–10:10', room: 'Каб. 301' },
+                        { id: 'sf_3', subject: 'Творчество / ИЗО', time: '10:30–11:15', room: 'Каб. 105' }
+                    ],
+                    sat: [
+                        { id: 'ss_1', subject: 'Дополнительный кружок / Спорт', time: '10:00–11:30', room: 'Секция' }
+                    ]
+                };
+                this.saveStore();
+                this.renderSchedule();
+                this.showToast('Пример расписания на всю неделю заполнен!', 'success');
+            },
+
+            /* =================================================================
+               ОТРИСОВКА КАБИНЕТОВ РЕБЁНКА И РОДИТЕЛЯ
+               ================================================================= */
+            calculateAverage(grades) {
+                if (!grades || grades.length === 0) return '—';
+                const sum = grades.reduce((acc, g) => acc + Number(g.value), 0);
+                return (sum / grades.length).toFixed(1);
+            },
+
+            getGradeBadgeClasses(val) {
+                if (val === 5) return 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30';
+                if (val === 4) return 'bg-sky-500 text-white shadow-sm shadow-sky-500/30';
+                if (val === 3) return 'bg-amber-400 text-slate-950 shadow-sm shadow-amber-400/30';
+                if (val === 2) return 'bg-rose-500 text-white shadow-sm shadow-rose-500/30';
+                return 'bg-red-700 text-white shadow-sm shadow-red-700/30';
+            },
+
+            renderAll() {
+                if (!this.getCurrentAccount()) return;
+                this.renderChildView();
+                this.renderParentView();
+                this.renderSchedule();
+                this.updateBanTimers();
+            },
+
+            renderChildView() {
+                const account = this.getCurrentAccount();
+                const family = this.getActiveFamily();
+                if (!account || !family) return;
+
+                if (account.role === 'kid') {
+                    const parentAcc = this.findAccountByLogin(account.parentLogin);
+                    document.getElementById('child-greeting-title').textContent = `Привет, ${account.name}! Какие оценки сегодня?`;
+                    document.getElementById('child-linked-parent-badge').textContent = parentAcc
+                        ? `🔗 Родитель: ${parentAcc.name} (@${parentAcc.login})`
+                        : `🔗 Родитель: @${account.parentLogin}`;
+                }
+
+                const grades = family.grades;
+                const avg = this.calculateAverage(grades);
+                const hasBadGrade = grades.some(g => g.value <= 2);
+                const banActive = this.isLieBanActive();
+                const effectivelyLocked = banActive || (hasBadGrade && !family.allowWithBadGrades);
+
+                document.getElementById('child-avg-score').textContent = avg;
+                document.getElementById('child-grades-count').textContent = `${grades.length} ${this.pluralizeGrades(grades.length)}`;
+
+                document.getElementById('child-lie-ban-banner').classList.toggle('hidden', !banActive);
+                document.getElementById('child-bad-grade-banner').classList.toggle('hidden', banActive || !hasBadGrade || family.allowWithBadGrades);
+
+                const noteBox = document.getElementById('child-parent-note-box');
+                if (family.parentNote) {
+                    noteBox.classList.remove('hidden');
+                    document.getElementById('child-parent-note-text').textContent = family.parentNote;
+                } else {
+                    noteBox.classList.add('hidden');
+                }
+
+                const gradesList = document.getElementById('child-grades-list');
+                if (grades.length === 0) {
+                    gradesList.innerHTML = `
+                        <div class="h-full min-h-[180px] rounded-2xl border-2 border-dashed border-slate-200 flex flex-col items-center justify-center p-6 text-center text-slate-400">
+                            <div class="text-3xl mb-2">📝</div>
+                            <div class="text-sm font-bold text-slate-600">Пока нет оценок за сегодня</div>
+                            <div class="text-xs mt-1">Выбери предмет слева и запиши свою первую оценку!</div>
+                        </div>
+                    `;
+                } else {
+                    gradesList.innerHTML = grades.map(g => `
+                        <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50/90 border border-slate-200/80">
+                            <div class="flex items-center gap-3.5 min-w-0">
+                                <div class="w-11 h-11 rounded-2xl font-black text-xl flex items-center justify-center shrink-0 ${this.getGradeBadgeClasses(g.value)}">
+                                    ${g.value}
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="font-extrabold text-slate-900 text-sm sm:text-base truncate">${this.escapeHtml(g.subject)}</div>
+                                    <div class="text-xs text-slate-500 truncate">
+                                        ${g.comment ? this.escapeHtml(g.comment) + ' • ' : ''}Добавлено в ${this.escapeHtml(g.time)}
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="text-xs font-bold px-2.5 py-1 rounded-xl shrink-0 ${g.value <= 2 ? 'bg-rose-100 text-rose-700' : 'bg-white text-slate-500 border border-slate-200'}">
+                                ${g.value === 5 ? 'Отлично' : g.value === 4 ? 'Хорошо' : g.value === 3 ? 'Удовл.' : 'Плохо'}
+                            </span>
+                        </div>
+                    `).join('');
+                }
+
+                const permsGrid = document.getElementById('child-permissions-grid');
+                const allowedCount = effectivelyLocked ? 0 : family.permissions.filter(p => p.allowed).length;
+                const summaryBadge = document.getElementById('child-permissions-summary');
+
+                if (banActive) {
+                    summaryBadge.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-red-600 text-white text-xs font-extrabold';
+                    summaryBadge.textContent = '🚨 Бан на 5 часов за обман';
+                } else if (effectivelyLocked) {
+                    summaryBadge.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-extrabold';
+                    summaryBadge.textContent = '⛔ Заблокировано из-за двойки';
+                } else if (allowedCount > 0) {
+                    summaryBadge.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-extrabold';
+                    summaryBadge.textContent = `✅ Доступно игр: ${allowedCount} из ${family.permissions.length}`;
+                } else {
+                    summaryBadge.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-100 text-amber-800 text-xs font-extrabold';
+                    summaryBadge.textContent = '⏳ Ожидает одобрения родителей';
+                }
+
+                permsGrid.innerHTML = family.permissions.map(p => {
+                    const isOpen = !effectivelyLocked && p.allowed;
+                    if (isOpen) {
+                        return `
+                            <div class="rounded-2xl p-4 bg-gradient-to-br from-emerald-50 to-teal-50/70 border-2 border-emerald-400 shadow-sm flex flex-col justify-between gap-3">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="w-12 h-12 rounded-2xl bg-white border border-emerald-200 flex items-center justify-center text-2xl shadow-sm">
+                                        ${this.escapeHtml(p.icon)}
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-full bg-emerald-500 text-white text-[11px] font-extrabold uppercase tracking-wider">
+                                        ✅ Разрешено
+                                    </span>
+                                </div>
+                                <div>
+                                    <div class="font-extrabold text-slate-900 text-base">${this.escapeHtml(p.name)}</div>
+                                    <div class="text-xs font-bold text-emerald-700 mt-1">
+                                        ⏱️ Лимит времени: ${p.minutes} минут
+                                    </div>
+                                </div>
+                                <div class="text-[11px] font-semibold text-emerald-800 bg-white/80 px-3 py-2 rounded-xl border border-emerald-200/80">
+                                    Можно заходить в игру на телефоне!
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        const lockReason = banActive
+                            ? 'Заблокировано на 5 часов за обман'
+                            : (hasBadGrade && !family.allowWithBadGrades)
+                                ? 'Закрыто из-за плохой оценки'
+                                : 'Пока не разрешено родителями';
+                        return `
+                            <div class="rounded-2xl p-4 bg-slate-50/90 border border-slate-200/90 opacity-75 flex flex-col justify-between gap-3">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-2xl grayscale">
+                                        ${this.escapeHtml(p.icon)}
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-600 text-[11px] font-extrabold uppercase tracking-wider">
+                                        🔒 Закрыто
+                                    </span>
+                                </div>
+                                <div>
+                                    <div class="font-bold text-slate-700 text-base">${this.escapeHtml(p.name)}</div>
+                                    <div class="text-xs text-slate-500 mt-1">${lockReason}</div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }).join('');
+            },
+
+            renderParentView() {
+                const account = this.getCurrentAccount();
+                const family = this.getActiveFamily();
+                if (!account || !family) return;
+
+                if (account.role === 'parent') {
+                    const kids = this.getLinkedChildrenForParent(account.login);
+                    document.getElementById('parent-greeting-title').textContent = `Кабинет родителя: ${account.name}`;
+                    document.getElementById('parent-linked-child-pill').textContent = kids.length > 0
+                        ? `🔗 Привязаны дети: ${kids.map(k => `${k.name} (@${k.login})`).join(', ')}`
+                        : `🔗 Логин для привязки ребёнка: ${account.login}`;
+
+                    const profileLoginBadge = document.getElementById('parent-profile-login-badge');
+                    if (profileLoginBadge) profileLoginBadge.textContent = `@${account.login}`;
+
+                    const manageParentName = document.getElementById('manage-parent-name');
+                    const manageParentPass = document.getElementById('manage-parent-pass');
+                    if (manageParentName && document.activeElement !== manageParentName) {
+                        manageParentName.value = account.name;
+                    }
+                    if (manageParentPass && document.activeElement !== manageParentPass) {
+                        manageParentPass.value = account.password;
+                    }
+
+                    const kidsContainer = document.getElementById('parent-linked-children-list');
+                    if (kidsContainer) {
+                        if (kids.length === 0) {
+                            kidsContainer.innerHTML = `
+                                <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                                    Ребёнок ещё не зарегистрировал свой профиль. Передайте ему ваш логин <strong>${this.escapeHtml(account.login)}</strong> для Шага 2 регистрации.
+                                </div>
+                            `;
+                        } else {
+                            kidsContainer.innerHTML = kids.map(k => `
+                                <div class="p-3 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div>
+                                            <div class="text-sm font-extrabold text-slate-900">${this.escapeHtml(k.name)}</div>
+                                            <div class="text-xs font-mono text-indigo-700">Логин: @${this.escapeHtml(k.login)}</div>
+                                        </div>
+                                        <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">🔗 Связан</span>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <input id="child-pass-edit-${this.escapeHtml(k.login)}" type="text" value="${this.escapeHtml(k.password)}" class="flex-1 rounded-xl bg-white border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                        <button type="button" onclick="App.resetChildPasswordByParent('${this.escapeHtml(k.login)}')" class="btn-press px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shrink-0">
+                                            Сменить пароль
+                                        </button>
+                                    </div>
+                                </div>
+                            `).join('');
+                        }
+                    }
+                }
+
+                const grades = family.grades;
+                document.getElementById('parent-avg-badge').textContent = this.calculateAverage(grades);
+
+                const noteInput = document.getElementById('parent-note-input');
+                if (document.activeElement !== noteInput) {
+                    noteInput.value = family.parentNote || '';
+                }
+
+                const banActive = this.isLieBanActive();
+                document.getElementById('parent-ban-inactive-box').classList.toggle('hidden', banActive);
+                document.getElementById('parent-ban-active-box').classList.toggle('hidden', !banActive);
+
+                const badGradesCheckbox = document.getElementById('parent-allow-bad-grades-checkbox');
+                badGradesCheckbox.checked = Boolean(family.allowWithBadGrades);
+
+                const parentGradesList = document.getElementById('parent-grades-list');
+                if (grades.length === 0) {
+                    parentGradesList.innerHTML = `
+                        <div class="rounded-2xl border-2 border-dashed border-slate-200 p-6 text-center text-xs sm:text-sm text-slate-400">
+                            Ребёнок ещё не вписал оценки за сегодняшний день.
+                        </div>
+                    `;
+                } else {
+                    parentGradesList.innerHTML = grades.map(g => `
+                        <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <button onclick="App.editGrade('${g.id}')" title="Нажмите, чтобы изменить оценку" class="btn-press w-10 h-10 rounded-xl font-black text-lg flex items-center justify-center shrink-0 ${this.getGradeBadgeClasses(g.value)}">
+                                    ${g.value}
+                                </button>
+                                <div class="min-w-0">
+                                    <div class="font-bold text-slate-900 text-sm truncate">${this.escapeHtml(g.subject)}</div>
+                                    <div class="text-[11px] text-slate-500 truncate">
+                                        ${g.comment ? this.escapeHtml(g.comment) + ' • ' : ''}${this.escapeHtml(g.time)}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button onclick="App.editGrade('${g.id}')" class="btn-press px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700" title="Изменить оценку">
+                                    ✏️
+                                </button>
+                                <button onclick="App.deleteGrade('${g.id}')" class="btn-press px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold text-rose-600" title="Удалить оценку">
+                                    🗑️
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                const parentPermsList = document.getElementById('parent-permissions-list');
+                parentPermsList.innerHTML = family.permissions.map(p => {
+                    const minuteOptions = [15, 30, 45, 60, 90, 120].map(m =>
+                        `<option value="${m}" ${Number(p.minutes) === m ? 'selected' : ''}>${m} мин</option>`
+                    ).join('');
+
+                    return `
+                        <div class="rounded-2xl p-4 border-2 transition-all flex flex-col justify-between gap-3 ${p.allowed ? 'bg-emerald-50/40 border-emerald-400' : 'bg-white border-slate-200'}">
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">
+                                        ${this.escapeHtml(p.icon)}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="font-extrabold text-slate-900 text-sm sm:text-base truncate">${this.escapeHtml(p.name)}</div>
+                                        <div class="text-xs font-semibold ${p.allowed ? 'text-emerald-700' : 'text-slate-400'}">
+                                            ${p.allowed ? '✅ Разрешено ребёнку' : '⛔ Заблокировано'}
+                                        </div>
+                                    </div>
+                                </div>
+                                <button onclick="App.deletePermission('${p.id}')" title="Удалить карточку" class="btn-press w-8 h-8 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-400 hover:text-rose-600 flex items-center justify-center text-xs font-bold shrink-0">
+                                    ✕
+                                </button>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs text-slate-500 font-semibold">⏱️ Время:</span>
+                                    <select onchange="App.updatePermissionMinutes('${p.id}', this.value)" class="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none">
+                                        ${minuteOptions}
+                                    </select>
+                                </div>
+
+                                <button onclick="App.togglePermission('${p.id}')" class="btn-press px-4 py-2 rounded-xl font-extrabold text-xs shadow-sm ${p.allowed ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+                                    ${p.allowed ? 'Запретить' : 'Разрешить'}
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                const historyList = document.getElementById('parent-history-list');
+                if (family.history.length === 0) {
+                    historyList.innerHTML = `<div class="text-xs text-slate-400 py-3 text-center">История пока пуста. Нажмите «Новый учебный день» в конце дня.</div>`;
+                } else {
+                    historyList.innerHTML = family.history.map(item => `
+                        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                            <span class="font-bold text-slate-700">📅 ${this.escapeHtml(item.date)} (${item.count} оц.)</span>
+                            <span class="font-extrabold px-2.5 py-0.5 rounded-lg ${item.hasBad ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                                Средний балл: ${this.escapeHtml(item.avg)}
+                            </span>
+                        </div>
+                    `).join('');
+                }
+            },
+
+            renderSchedule() {
+                const family = this.getActiveFamily();
+                if (!family) return;
+
+                const todayKey = this.getTodayScheduleDayKey();
+                const activeDay = this.getDayMeta(this.selectedScheduleDay);
+                const lessons = Array.isArray(family.schedule[activeDay.key]) ? family.schedule[activeDay.key] : [];
+
+                const renderTabsHtml = () => this.DAYS.map(day => {
+                    const count = Array.isArray(family.schedule[day.key]) ? family.schedule[day.key].length : 0;
+                    const isSelected = day.key === activeDay.key;
+                    const isToday = day.key === todayKey;
+
+                    const baseClass = isSelected
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-600/20'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200';
+
+                    return `
+                        <button type="button" onclick="App.selectScheduleDay('${day.key}')" class="btn-press px-3 py-2.5 rounded-2xl border text-left transition-all flex flex-col justify-between ${baseClass}">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-xs font-extrabold truncate">${day.label}</span>
+                                ${isToday ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black ${isSelected ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'}">Сегодня</span>` : ''}
+                            </div>
+                            <div class="text-[11px] mt-1 font-semibold ${isSelected ? 'text-indigo-100' : 'text-slate-400'}">
+                                ${count === 0 ? 'Нет уроков' : `${count} ${this.pluralizeLessons(count)}`}
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+
+                const childTabs = document.getElementById('child-schedule-days-tabs');
+                if (childTabs) childTabs.innerHTML = renderTabsHtml();
+
+                const childDayBadge = document.getElementById('child-schedule-day-badge');
+                if (childDayBadge) childDayBadge.textContent = activeDay.label;
+
+                const childListTitle = document.getElementById('child-schedule-list-title');
+                if (childListTitle) childListTitle.textContent = `Уроки: ${activeDay.label}`;
+
+                const childLessonsCount = document.getElementById('child-schedule-lessons-count');
+                if (childLessonsCount) {
+                    childLessonsCount.textContent = `${lessons.length} ${this.pluralizeLessons(lessons.length)}`;
+                }
+
+                const childLessonsList = document.getElementById('child-schedule-lessons-list');
+                if (childLessonsList) {
+                    if (lessons.length === 0) {
+                        childLessonsList.innerHTML = `
+                            <div class="h-full min-h-[175px] rounded-2xl border-2 border-dashed border-slate-200 flex flex-col items-center justify-center p-6 text-center text-slate-400">
+                                <div class="text-3xl mb-2">📚</div>
+                                <div class="text-sm font-bold text-slate-600">На ${activeDay.label.toLowerCase()} уроки ещё не добавлены</div>
+                                <div class="text-xs mt-1">Впиши предметы в форму слева или нажми «Пример расписания».</div>
+                            </div>
+                        `;
+                    } else {
+                        childLessonsList.innerHTML = lessons.map((lesson, idx) => `
+                            <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50/90 border border-slate-200/80">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white font-black text-sm flex items-center justify-center shrink-0">
+                                        ${idx + 1}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="font-extrabold text-slate-900 text-sm truncate">${this.escapeHtml(lesson.subject)}</div>
+                                        <div class="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
+                                            ${lesson.time ? `<span>⏰ ${this.escapeHtml(lesson.time)}</span>` : ''}
+                                            ${lesson.room ? `<span>🚪 ${this.escapeHtml(lesson.room)}</span>` : ''}
+                                            ${!lesson.time && !lesson.room ? '<span>Урок по расписанию</span>' : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                                <button type="button" onclick="App.deleteScheduleLesson('${activeDay.key}', '${lesson.id}')" title="Удалить урок" class="btn-press px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-xs font-bold text-slate-500 hover:text-rose-600 shrink-0">
+                                    🗑️
+                                </button>
+                            </div>
+                        `).join('');
+                    }
+                }
+
+                const parentTabs = document.getElementById('parent-schedule-days-tabs');
+                if (parentTabs) parentTabs.innerHTML = renderTabsHtml();
+
+                const parentSummary = document.getElementById('parent-schedule-day-summary');
+                if (parentSummary) {
+                    parentSummary.textContent = `${activeDay.label} • ${lessons.length} ${this.pluralizeLessons(lessons.length)}`;
+                }
+
+                const parentLessonsList = document.getElementById('parent-schedule-lessons-list');
+                if (parentLessonsList) {
+                    if (lessons.length === 0) {
+                        parentLessonsList.innerHTML = `
+                            <div class="rounded-2xl border-2 border-dashed border-slate-200 p-5 text-center text-xs sm:text-sm text-slate-400">
+                                Ребёнок пока не заполнил расписание на ${activeDay.label.toLowerCase()}.
+                            </div>
+                        `;
+                    } else {
+                        parentLessonsList.innerHTML = lessons.map((lesson, idx) => `
+                            <div class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <span class="w-7 h-7 rounded-lg bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                                        ${idx + 1}
+                                    </span>
+                                    <span class="font-bold text-slate-900 text-sm truncate">${this.escapeHtml(lesson.subject)}</span>
+                                </div>
+                                <div class="flex items-center gap-2 text-xs text-slate-500 shrink-0">
+                                    ${lesson.time ? `<span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 font-medium">⏰ ${this.escapeHtml(lesson.time)}</span>` : ''}
+                                    ${lesson.room ? `<span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 font-medium">🚪 ${this.escapeHtml(lesson.room)}</span>` : ''}
+                                </div>
+                            </div>
+                        `).join('');
+                    }
+                }
+            },
+
+            pluralizeGrades(count) {
+                const mod10 = count % 10;
+                const mod100 = count % 100;
+                if (mod10 === 1 && mod100 !== 11) return 'оценка';
+                if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'оценки';
+                return 'оценок';
+            },
+
+            pluralizeLessons(count) {
+                const mod10 = count % 10;
+                const mod100 = count % 100;
+                if (mod10 === 1 && mod100 !== 11) return 'урок';
+                if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'урока';
+                return 'уроков';
+            },
+
+            escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            },
+
+            showToast(message, type = 'success') {
+                const toast = document.getElementById('toast-notification');
+                const icon = document.getElementById('toast-icon');
+                const text = document.getElementById('toast-text');
+
+                const icons = {
+                    success: '✅',
+                    error: '🚨',
+                    warning: '⚠️',
+                    info: 'ℹ️'
+                };
+                icon.textContent = icons[type] || '✅';
+                text.textContent = message;
+                toast.classList.remove('hidden');
+
+                if (this.toastTimeout) clearTimeout(this.toastTimeout);
+                this.toastTimeout = setTimeout(() => {
+                    toast.classList.add('hidden');
+                }, 3200);
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            App.init();
+        });
+    </script>
+</body>
+</html>
